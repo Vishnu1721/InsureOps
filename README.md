@@ -21,3 +21,14 @@ The API evaluates the same SQL view used by the queue before any activation. The
 Run `python evaluate.py` while the demo is running from fresh seed data. It compares the queue against labeled cases and prints the number of unsafe orders the check caught and eligible orders it flagged. This is a synthetic correctness check. A manual timing baseline requires separate operator trials.
 
 To run a manual baseline, review the raw seed evidence in `db/init.sql` without the queue labels, record each decision and time, then compare with an assisted run on a comparable case set. Track misses, false flags, and median review time.
+
+## Reconcile partner evidence
+
+Run `docker compose up --build`. The API applies the partner evidence schema on startup and preserves an existing demo volume. The carrier serves JSON and the lender serves an HTML portal that the API reads with Playwright. Both run inside the demo network.
+
+- Open **IO-106** and select **Refresh partner records**. The carrier reports paid in full while the signed plan says financed. The queue flags the disagreement and keeps activation blocked.
+- Open **IO-105** and refresh. The lender reports funding, but its source timestamp is stale. Refreshing changes when we retrieved the evidence, not when the lender published it.
+- Open **IO-104** and refresh. The carrier responds, but the lender has no record. The order stays blocked.
+- Expand a partner record to see its original payload, normalized value, source timestamp and retrieval timestamp. Repeating a refresh with identical observations does not add duplicate snapshots or audit entries.
+
+Run the seeded evaluation before refreshing partners or modifying orders. It measures the original activation cases.

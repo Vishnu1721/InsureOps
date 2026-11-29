@@ -14,11 +14,21 @@ type Order = {
 };
 type Audit = { action: string; reason: string; occurred_at: string };
 
+type Evidence = {
+  source: string;
+  observed_at: string;
+  ingested_at: string;
+  normalized_value: string;
+  raw_payload: string;
+};
+
 const labels: Record<string, string> = {
   ready: "Ready",
   payment_plan_mismatch: "Payment plan mismatch",
   missing_lender_record: "Lender record missing",
   stale_lender_record: "Lender record out of date",
+  carrier_plan_conflict: "Carrier payment plan conflicts with signed plan",
+  stale_carrier_record: "Carrier record out of date",
   funding_pending: "Funding pending",
 };
 const date = (value: string) => new Date(value).toLocaleString();
@@ -37,6 +47,7 @@ function Queue() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState<string>();
   const [history, setHistory] = useState<Audit[]>([]);
+  const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,15 +61,21 @@ function Queue() {
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
-    request<Audit[]>(`/${selected}/audit`, { signal: controller.signal })
-      .then(setHistory)
+    Promise.all([
+      request<Audit[]>(`/${selected}/audit`, { signal: controller.signal }),
+      request<Evidence[]>(`/${selected}/evidence`, { signal: controller.signal }),
+    ]).then(([audit, records]) => {
+      if (controller.signal.aborted) return;
+      setHistory(audit);
+      setEvidence(records);
+    })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setError(error.message);
       });
     return () => controller.abort();
   }, [selected]);
 
-  async function perform(id: string, action: "correct" | "activate") {
+  async function perform(id: string, action: "correct" | "activate" | "refresh") {
     setBusy(true);
     setError("");
     try {
@@ -69,7 +86,12 @@ function Queue() {
       });
       setReason("");
       await refresh();
-      setHistory(await request<Audit[]>(`/${id}/audit`));
+      const [audit, records] = await Promise.all([
+        request<Audit[]>(`/${id}/audit`),
+        request<Evidence[]>(`/${id}/evidence`),
+      ]);
+      setHistory(audit);
+      setEvidence(records);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -86,8 +108,10 @@ function Queue() {
         {orders.map((item) => <button className="row" key={item.id}
           disabled={busy} aria-pressed={selected === item.id}
           onClick={() => {
+            if (selected === item.id) return;
             setReason("");
             setHistory([]);
+            setEvidence([]);
             setError("");
             setSelected(item.id);
           }}>
@@ -119,6 +143,16 @@ function Queue() {
             {order.check_result === "ready" && <button className="action" disabled={busy}
               onClick={() => void perform(order.id, "activate")}>Activate demo order</button>}
           </>}
+          <h3>Partner evidence</h3>
+          <button className="action" disabled={busy}
+            onClick={() => void perform(order.id, "refresh")}>Refresh partner records</button>
+          {evidence.length ? <ul>{evidence.map((item) => <li key={item.source + item.observed_at}>
+            <details>
+              <summary>{item.source} · {readable(item.normalized_value)} · {date(item.observed_at)}</summary>
+              <small>Retrieved {date(item.ingested_at)}</small>
+              <pre>{item.raw_payload}</pre>
+            </details>
+          </li>)}</ul> : <p>No partner records retrieved.</p>}
           <h3>Audit history</h3>
           {history.length ? <ul>{history.map((entry, index) => <li key={index}>
             <strong>{readable(entry.action)}</strong> · {entry.reason} <small>{date(entry.occurred_at)}</small>

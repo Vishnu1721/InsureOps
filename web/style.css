@@ -26,3 +26,5 @@ textarea { display: block; width: 100%; min-height: 4rem; margin: .4rem 0; paddi
 .action { background: #15584a; color: white; border: 0; border-radius: 6px; padding: .5rem .8rem; }
 .alert { color: #862727; }
 @media (max-width: 720px) { .workspace { grid-template-columns: 1fr; } }
+
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
