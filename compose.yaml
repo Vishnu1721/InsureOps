@@ -18,7 +18,7 @@ services:
     working_dir: /app
     volumes:
       - ./simulator.py:/app/simulator.py:ro
-    command: sh -c "pip install fastapi==0.115.12 uvicorn==0.34.3 && uvicorn simulator:app --host 0.0.0.0"
+    command: sh -c "pip install fastapi==0.115.12 uvicorn==0.34.3 && uvicorn simulator:app --host 0.0.0.0 --reload"
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)"]
       interval: 3s
