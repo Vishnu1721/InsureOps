@@ -13,18 +13,27 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
-  api:
+  partners:
     image: python:3.12-slim
     working_dir: /app
     volumes:
-      - .:/app:ro
+      - ./simulator.py:/app/simulator.py:ro
+    command: sh -c "pip install fastapi==0.115.12 uvicorn==0.34.3 && uvicorn simulator:app --host 0.0.0.0"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: .
     environment:
       DATABASE_URL: postgresql://demo:demo@db:5432/insureops
-      PYTHONDONTWRITEBYTECODE: "1"
+      PARTNER_URL: http://partners:8000
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "pip install -r requirements.txt && uvicorn app:app --host 0.0.0.0"
+      partners:
+        condition: service_healthy
   web:
     image: node:22-slim
     working_dir: /app
