@@ -32,3 +32,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 nav.button-group { margin-top: 1rem; }
 .secondary { color: inherit; border: 1px solid #c8d7d2; border-radius: 6px; background: white; padding: .45rem .7rem; }
 .secondary[aria-pressed="true"] { background: #dff1ea; }
+.quote-comparison { margin-block: 1rem; border-block: 1px solid #c8d7d2; padding-bottom: 1rem; }
+.quote-table { overflow-x: auto; }
+.quote-table table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+.quote-table caption { text-align: left; margin-bottom: .5rem; font-weight: 600; }
+.quote-table th, .quote-table td { text-align: left; padding: .4rem; border-bottom: 1px solid #dce6e3; }

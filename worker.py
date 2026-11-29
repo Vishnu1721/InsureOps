@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 from app import refresh_evidence
 from cancellation import extract_notice, record_event
 from database import connect
+from quoting import process_quote_run
 
 RETRY_DELAYS = (5, 20)
 logger = logging.getLogger(__name__)
@@ -72,8 +73,10 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     while True:
         try:
-            if not process_one():
+            notice_processed = process_one()
+            quote_processed = process_quote_run()
+            if not notice_processed and not quote_processed:
                 time.sleep(1)
         except Error:
-            logger.exception("Database error. The notice remains queued.")
+            logger.exception("Database error. The job remains queued.")
             time.sleep(3)

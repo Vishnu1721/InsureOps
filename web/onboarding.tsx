@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Room } from "livekit-client";
+import { QuoteComparison } from "./quotes";
 
 type Answer = { value: string | number; excerpt: string; confirmation_excerpt: string };
 type Application = {
@@ -184,6 +185,7 @@ export function Onboarding() {
           {current?.status === "review" && <p>
             {ready ? <button className="action" disabled={busy} onClick={() => void approve(current.id)}>Approve demo draft</button> : "Operator follow-up needed to complete the draft."}
           </p>}
+          {current?.status === "approved" && <QuoteComparison key={current.id} applicationId={current.id} />}
           <h3>Transcript</h3>
           {activeSelected && <p>{active?.greeting}</p>}
           {turns.map((turn) => <div key={turn.turn_id}><p><strong>Caller</strong> {turn.caller_text}</p><p><strong>Agent</strong> {turn.reply}</p></div>)}
