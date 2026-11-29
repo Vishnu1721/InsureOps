@@ -28,3 +28,7 @@ textarea { display: block; width: 100%; min-height: 4rem; margin: .4rem 0; paddi
 @media (max-width: 720px) { .workspace { grid-template-columns: 1fr; } }
 
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.button-group { display: flex; flex-wrap: wrap; gap: .5rem; }
+nav.button-group { margin-top: 1rem; }
+.secondary { color: inherit; border: 1px solid #c8d7d2; border-radius: 6px; background: white; padding: .45rem .7rem; }
+.secondary[aria-pressed="true"] { background: #dff1ea; }
