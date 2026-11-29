@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { CancellationQueue } from "./cancellations";
 
 type Order = {
   id: string;
@@ -99,8 +100,7 @@ function Queue() {
     }
   }
 
-  return <main>
-    <header><strong>InsureOps</strong><span>Synthetic demo</span></header>
+  return <>
     <h1>Activation queue</h1>
     {error && <p role="alert" className="alert">{error}</p>}
     <div className="workspace">
@@ -160,7 +160,19 @@ function Queue() {
         </> : <p>Select an order to review its activation evidence.</p>}
       </section>
     </div>
+  </>;
+}
+
+function App() {
+  const [view, setView] = useState<"activation" | "cancellations">("activation");
+  return <main>
+    <header><strong>InsureOps</strong><span>Synthetic demo</span></header>
+    <nav className="button-group" aria-label="Workflows">
+      <button className="secondary" aria-pressed={view === "activation"} onClick={() => setView("activation")}>Activation</button>
+      <button className="secondary" aria-pressed={view === "cancellations"} onClick={() => setView("cancellations")}>Cancellation triage</button>
+    </nav>
+    {view === "activation" ? <Queue /> : <CancellationQueue />}
   </main>;
 }
 
-createRoot(document.getElementById("root")!).render(<Queue />);
+createRoot(document.getElementById("root")!).render(<App />);
