@@ -34,6 +34,20 @@ services:
         condition: service_healthy
       partners:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  notice-worker:
+    build: .
+    command: ["python", "worker.py"]
+    environment:
+      DATABASE_URL: postgresql://demo:demo@db:5432/insureops
+      PARTNER_URL: http://partners:8000
+    depends_on:
+      api:
+        condition: service_healthy
   web:
     image: node:22-slim
     working_dir: /app
