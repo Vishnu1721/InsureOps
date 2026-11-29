@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from cancellation import router as cancellation_router
 from database import connect
+from onboarding import router as onboarding_router
 from partners import PartnerError, carrier_evidence, lender_evidence
 
 
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="InsureOps", lifespan=lifespan)
 app.include_router(cancellation_router)
+app.include_router(onboarding_router)
 
 
 class Correction(BaseModel):
