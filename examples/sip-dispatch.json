@@ -1,0 +1,15 @@
+{
+  "dispatch_rule": {
+    "name": "InsureOps demo intake",
+    "trunk_ids": ["REPLACE_WITH_YOUR_INBOUND_TRUNK_ID"],
+    "hide_phone_number": true,
+    "rule": {
+      "dispatch_rule_individual": {
+        "room_prefix": "sip-intake-"
+      }
+    },
+    "room_config": {
+      "agents": [{"agent_name": "insureops-intake"}]
+    }
+  }
+}
