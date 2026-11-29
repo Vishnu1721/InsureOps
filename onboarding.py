@@ -62,6 +62,11 @@ def normalized_answer(field, text):
     return None
 
 
+def readback_prompt(field, value):
+    readback = f"{value} percent" if field == "solar_share" else value
+    return f"For {field.replace('_', ' ')}, I heard {readback}. Is that correct?"
+
+
 def apply_turn(version, state, status, turn_id, text):
     if status != "collecting":
         return status, "This draft is with the operator. Thanks for trying the demo."
@@ -105,8 +110,7 @@ def apply_turn(version, state, status, turn_id, text):
             if value is None:
                 return status, QUESTIONS[version][field]
             state["pending"] = {"field": field, "value": value, "turn_id": str(turn_id), "excerpt": text}
-            readback = f"{value} percent" if field == "solar_share" else value
-            return status, f"For {field.replace('_', ' ')}, I heard {readback}. Is that correct?"
+            return status, readback_prompt(field, value)
     field, prompt = next_question(version, state)
     return status, prompt if field else "The required answers are confirmed. Say finish to send the draft, or say correct followed by the field you want to change."
 
@@ -128,17 +132,58 @@ def livekit_config(session_id):
     return {"url": url, "token": token}
 
 
+def initial_state():
+    return {"answers": {}, "pending": None, "active_field": None}
+
+
+def insert_session(conn, session_id, mode):
+    conn.execute(
+        """INSERT INTO onboarding_sessions (id, questionnaire_version, mode, state)
+           VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+        (session_id, VERSION, mode, Jsonb(initial_state())),
+    )
+
+
+def require_voice_worker(provided_token):
+    token = os.environ.get("VOICE_WORKER_TOKEN")
+    if not token or not hmac.compare_digest(token.encode(), provided_token.encode()):
+        raise HTTPException(403, "Voice worker authorization required")
+
+
 @router.post("")
 def start(request: Start):
     session_id = uuid4()
     voice = livekit_config(session_id) if request.mode == "voice" else None
     with connect() as conn:
-        conn.execute(
-            """INSERT INTO onboarding_sessions (id, questionnaire_version, mode, state)
-               VALUES (%s, %s, %s, %s)""",
-            (session_id, VERSION, request.mode, Jsonb({"answers": {}, "pending": None, "active_field": None})),
-        )
-    return {"id": session_id, "voice": voice, "greeting": GREETING + next_question(VERSION, {"answers": {}})[1]}
+        insert_session(conn, session_id, request.mode)
+    return {"id": session_id, "voice": voice, "greeting": GREETING + next_question(VERSION, initial_state())[1]}
+
+
+@router.post("/sip-sessions/{session_id}")
+def start_sip(session_id: UUID, x_voice_worker_token: str = Header(default="")):
+    require_voice_worker(x_voice_worker_token)
+    with connect() as conn:
+        insert_session(conn, session_id, "voice")
+        row = conn.execute(
+            "SELECT questionnaire_version, mode, status, state FROM onboarding_sessions WHERE id = %s",
+            (session_id,),
+        ).fetchone()
+    if row["mode"] != "voice":
+        raise HTTPException(409, "Intake ID is already in use")
+    state = row["state"]
+    version = row["questionnaire_version"]
+    if row["status"] != "collecting":
+        prompt = "This draft is already with the operator."
+    elif state["pending"]:
+        pending = state["pending"]
+        prompt = readback_prompt(pending["field"], pending["value"])
+    elif state["active_field"]:
+        prompt = QUESTIONS[version][state["active_field"]]
+    else:
+        field, prompt = next_question(version, state)
+        if field is None:
+            prompt = "The required answers are confirmed. Say finish to send the draft for review."
+    return {"greeting": GREETING + prompt}
 
 
 @router.get("")
@@ -169,9 +214,7 @@ def add_turn(session_id: UUID, turn: Turn, x_voice_worker_token: str = Header(de
         if row is None:
             raise HTTPException(404, "Intake not found")
         if row["mode"] == "voice":
-            token = os.environ.get("VOICE_WORKER_TOKEN")
-            if not token or not hmac.compare_digest(token.encode(), x_voice_worker_token.encode()):
-                raise HTTPException(403, "Only the voice worker can submit audio transcripts")
+            require_voice_worker(x_voice_worker_token)
         previous = conn.execute(
             "SELECT reply, caller_text FROM onboarding_turns WHERE session_id = %s AND turn_id = %s",
             (session_id, turn.turn_id),
