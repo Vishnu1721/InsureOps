@@ -43,3 +43,9 @@ Run `docker compose up --build`, open **Cancellation triage**, select **Load exa
 - Restarting the worker retains queued jobs and completed reviews in PostgreSQL.
 
 The parser supports the two labeled lines in the example. Free-form emails and documents require an additional extractor and evaluation.
+
+## Onboard a contractor
+
+Open **Onboarding** and choose **Start text demo** to run the questionnaire without provider credentials. Try a fictional name, a two-letter state such as IL, an employee count, and yes for solar. Confirm each readback. Solar installers get a follow-up question about job percentage. After all answers are confirmed, try **correct employees**, confirm the replacement value, and say **finish**. The operator can inspect the answer and confirmation excerpts and approve the complete demo draft. Saying **talk to a human** sends the current draft for operator follow-up.
+
+To try browser audio, copy `.env.example` to `.env` and fill in LiveKit and Deepgram credentials. Set `VOICE_WORKER_TOKEN` to a separate random secret shared by the local API and the worker. Run `docker compose --profile voice up --build`. Open Onboarding at http://localhost:5173, choose **Start voice call**, and allow microphone access. This uses a LiveKit room per intake and a Deepgram speech-to-text and text-to-speech pipeline. Both transports share the same deterministic questionnaire. Voice handoff creates an operator review item. The demo runs on browser audio with synthetic details.
