@@ -23,8 +23,8 @@ QUESTIONS = {
     }
 }
 STATES = set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split())
-YES = {"yes", "correct", "that's correct"}
-NO = {"no", "incorrect", "that's wrong"}
+YES = {"yes", "yep", "yeah", "correct", "that's correct"}
+NO = {"no", "nope", "nah", "incorrect", "that's wrong"}
 GREETING = "This is a synthetic roofing intake demo. Please use fictional details. "
 
 
@@ -46,6 +46,39 @@ def next_question(version, state):
     return None, "The draft is ready for an operator to review."
 
 
+SMALL_NUMBERS = {
+    name: number for number, name in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen".split()
+    )
+}
+TENS = dict(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(), range(20, 100, 10)))
+
+
+def spoken_integer(value):
+    if re.fullmatch(r"[0-9]{1,4}", value):
+        return int(value)
+    words = re.sub(r"(?<=[a-z])-(?=[a-z])", " ", value).split()
+    if len(words) > 1 and all(word in SMALL_NUMBERS and SMALL_NUMBERS[word] < 10 for word in words):
+        return int("".join(str(SMALL_NUMBERS[word]) for word in words)) if len(words) <= 4 else None
+
+    total = 0
+    for scale, multiplier in (("thousand", 1000), ("hundred", 100)):
+        if len(words) >= 2 and words[1] == scale and 1 <= SMALL_NUMBERS.get(words[0], 0) <= 9:
+            total += SMALL_NUMBERS[words[0]] * multiplier
+            words = words[2:]
+            if len(words) > 1 and words[0] == "and":
+                words = words[1:]
+    if not words:
+        return total if total else None
+    if len(words) == 1:
+        remainder = SMALL_NUMBERS.get(words[0], TENS.get(words[0]))
+        return total + remainder if remainder is not None else None
+    if len(words) == 2 and words[0] in TENS and 1 <= SMALL_NUMBERS.get(words[1], 0) <= 9:
+        return total + TENS[words[0]] + SMALL_NUMBERS[words[1]]
+    return None
+
+
 def normalized_answer(field, text):
     value = text.strip().rstrip(".!?")
     if field == "business_name":
@@ -54,12 +87,19 @@ def normalized_answer(field, text):
         value = value.upper().replace(".", "").replace(" ", "")
         return value if value in STATES else None
     if field == "solar":
-        return value.lower() if value.lower() in {"yes", "no"} else None
-    pattern = r"([0-9]{1,3})\s*(?:%|percent)?" if field == "solar_share" else r"([0-9]{1,4})(?: employees?)?"
-    match = re.fullmatch(pattern, value, re.I)
-    if match and (field != "solar_share" or int(match[1]) <= 100):
-        return int(match[1])
-    return None
+        answer = value.lower().replace("’", "'")
+        if answer in YES:
+            return "yes"
+        if answer in NO:
+            return "no"
+        return None
+    value = value.lower().replace("’", "'")
+    value = re.sub(r"^(?:it's|it is)\s+", "", value)
+    suffix = r"\s*(?:%|percent)$" if field == "solar_share" else r"\s+employees?$"
+    value = re.sub(suffix, "", value).strip()
+    number = spoken_integer(value)
+    limit = 100 if field == "solar_share" else 9999
+    return number if number is not None and number <= limit else None
 
 
 def readback_prompt(field, value):
@@ -70,7 +110,7 @@ def readback_prompt(field, value):
 def apply_turn(version, state, status, turn_id, text):
     if status != "collecting":
         return status, "This draft is with the operator. Thanks for trying the demo."
-    intent = text.lower().strip().rstrip(".!?")
+    intent = text.lower().strip().rstrip(".!?").replace("’", "'")
     if re.search(r"\b(?:human|representative|operator|someone|person)\b", intent) and (
         intent in {"human", "representative", "operator"} or re.search(r"\b(?:speak|talk|transfer|handoff)\b", intent)
     ):
