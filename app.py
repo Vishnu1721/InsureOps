@@ -1,29 +1,28 @@
-import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import psycopg
 from fastapi import FastAPI, HTTPException
-from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
+from cancellation import router as cancellation_router
+from database import connect
+from onboarding import router as onboarding_router
 from partners import PartnerError, carrier_evidence, lender_evidence
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    migration = Path(__file__).with_name("db") / "002_partner_evidence.sql"
+    migrations = sorted(Path(__file__).with_name("db").glob("00[2-9]_*.sql"))
     with connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(48221)")
-        conn.execute(migration.read_text())
+        for migration in migrations:
+            conn.execute(migration.read_text())
     yield
 
 
 app = FastAPI(title="InsureOps", lifespan=lifespan)
-
-
-def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+app.include_router(cancellation_router)
+app.include_router(onboarding_router)
 
 
 class Correction(BaseModel):

@@ -32,3 +32,20 @@ Run `docker compose up --build`. The API applies the partner evidence schema on 
 - Expand a partner record to see its original payload, normalized value, source timestamp and retrieval timestamp. Repeating a refresh with identical observations does not add duplicate snapshots or audit entries.
 
 Run the seeded evaluation before refreshing partners or modifying orders. It measures the original activation cases.
+
+## Triage a cancellation notice
+
+Run `docker compose up --build`, open **Cancellation triage**, select **Load example**, and queue the synthetic notice. The worker extracts the labeled order reference and cure date, attaches their original lines, refreshes partner evidence, and routes the case to operator review. Review only records the operator's assessment. The demo never changes policy status or moves money.
+
+- Submit the same body twice to verify deduplication.
+- Remove the cure date or add a second one to see the case routed for manual verification.
+- Stop the simulator temporarily to see retry events. Partner access failures retry after 5 and then 20 seconds before the case is routed to manual review.
+- Restarting the worker retains queued jobs and completed reviews in PostgreSQL.
+
+The parser supports the two labeled lines in the example. Free-form emails and documents require an additional extractor and evaluation.
+
+## Onboard a contractor
+
+Open **Onboarding** and choose **Start text demo** to run the questionnaire without provider credentials. Try a fictional name, a two-letter state such as IL, an employee count, and yes for solar. Confirm each readback. Solar installers get a follow-up question about job percentage. After all answers are confirmed, try **correct employees**, confirm the replacement value, and say **finish**. The operator can inspect the answer and confirmation excerpts and approve the complete demo draft. Saying **talk to a human** sends the current draft for operator follow-up.
+
+To try browser audio, copy `.env.example` to `.env` and fill in LiveKit and Deepgram credentials. Set `VOICE_WORKER_TOKEN` to a separate random secret shared by the local API and the worker. Run `docker compose --profile voice up --build`. Open Onboarding at http://localhost:5173, choose **Start voice call**, and allow microphone access. This uses a LiveKit room per intake and a Deepgram speech-to-text and text-to-speech pipeline. Both transports share the same deterministic questionnaire. Voice handoff creates an operator review item. The demo runs on browser audio with synthetic details.

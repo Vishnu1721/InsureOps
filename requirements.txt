@@ -2,3 +2,4 @@ fastapi==0.115.12
 psycopg[binary]==3.2.9
 uvicorn==0.34.3
 playwright==1.51.0
+livekit-api==1.1.0
