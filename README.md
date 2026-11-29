@@ -32,3 +32,14 @@ Run `docker compose up --build`. The API applies the partner evidence schema on 
 - Expand a partner record to see its original payload, normalized value, source timestamp and retrieval timestamp. Repeating a refresh with identical observations does not add duplicate snapshots or audit entries.
 
 Run the seeded evaluation before refreshing partners or modifying orders. It measures the original activation cases.
+
+## Triage a cancellation notice
+
+Run `docker compose up --build`, open **Cancellation triage**, select **Load example**, and queue the synthetic notice. The worker extracts the labeled order reference and cure date, attaches their original lines, refreshes partner evidence, and routes the case to operator review. Review only records the operator's assessment. The demo never changes policy status or moves money.
+
+- Submit the same body twice to verify deduplication.
+- Remove the cure date or add a second one to see the case routed for manual verification.
+- Stop the simulator temporarily to see retry events. Partner access failures retry after 5 and then 20 seconds before the case is routed to manual review.
+- Restarting the worker retains queued jobs and completed reviews in PostgreSQL.
+
+The parser supports the two labeled lines in the example. Free-form emails and documents require an additional extractor and evaluation.
