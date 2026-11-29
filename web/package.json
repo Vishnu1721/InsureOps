@@ -2,7 +2,17 @@
   "name": "insureops-web",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite --host 0.0.0.0", "build": "vite build" },
-  "dependencies": { "react": "19.0.0", "react-dom": "19.0.0" },
-  "devDependencies": { "typescript": "5.8.3", "vite": "6.4.1" }
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "livekit-client": "2.15.6",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "vite": "6.4.1"
+  }
 }
